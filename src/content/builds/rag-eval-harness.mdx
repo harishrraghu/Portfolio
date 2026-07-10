@@ -1,0 +1,52 @@
+---
+title: "RAG Eval Harness"
+date: 2026-05-12
+updated: 2026-06-02
+status: completed
+overview: "A lightweight harness for scoring retrieval-augmented generation pipelines on faithfulness and answer relevance before shipping prompt changes."
+problem: "Every prompt or chunking change to our internal RAG pipeline was shipped on vibes. We needed a repeatable way to catch regressions before they hit users."
+techStack: ["Python", "FastAPI", "pytest", "OpenAI API", "SQLite"]
+tags: ["RAG", "Evals", "FastAPI"]
+demoUrl: "#"
+githubUrl: "#"
+timeline:
+  - date: 2026-04-01
+    label: "Sketched the scoring rubric and picked 20 golden Q&A pairs."
+  - date: 2026-04-20
+    label: "Built the FastAPI runner that replays queries against a pinned index."
+  - date: 2026-05-12
+    label: "Wired into CI as a required check on prompt-template PRs."
+relatedNotes: ["chunking-strategies-that-worked"]
+relatedArchitecture: ["retrieval-pipeline-tradeoffs"]
+---
+
+import Mermaid from '../../components/Mermaid.astro';
+import Callout from '../../components/Callout.astro';
+
+## Why this exists
+
+Prompt and chunking changes were landing without any signal beyond "looked fine in the playground." This harness runs a fixed set of golden questions against a pinned document set on every PR and scores two things: faithfulness (is the answer grounded in the retrieved chunks) and relevance (does it actually answer the question).
+
+## Architecture
+
+<Mermaid code={`graph LR
+  A[Golden Q&A set] --> B[Runner]
+  B --> C[Pinned vector index]
+  C --> B
+  B --> D[Scorer: faithfulness + relevance]
+  D --> E[CI report]
+`} />
+
+<Callout type="tip">
+The scorer is deliberately simple: two LLM-graded rubrics, not a full eval framework. Adding RAGAS or a heavier library wasn't worth it for 20 golden examples.
+</Callout>
+
+## What shipped
+
+- A `runner.py` that replays queries against a pinned SQLite-backed vector store so results are reproducible.
+- A FastAPI endpoint so the same harness can be triggered from CI or run locally.
+- A CI gate: PRs touching prompt templates or chunking config must not regress the faithfulness score by more than 5%.
+
+## What I'd change
+
+The rubric prompts could use a second pass — they occasionally reward verbose answers. Next iteration: pin the grading model version explicitly, since a silent upgrade shifted scores by ~3% overnight.

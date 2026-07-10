@@ -1,0 +1,47 @@
+---
+title: "Reading HTTPie's CLI source"
+date: 2026-03-05
+repository: "httpie/httpie"
+purpose: "Wanted to see how a well-regarded Python CLI tool structures argument parsing, plugin points, and output formatting without turning into a plate of spaghetti."
+architecture: "A thin `httpie/cli/` layer parses arguments into a typed `Environment` + request spec, which is handed to `httpie/client.py` to execute via requests. Output goes through a pluggable formatter pipeline (`httpie/output/`) so JSON/color/headers formatting are independent, composable steps rather than one big print function."
+folderStructure: |
+  httpie/
+    cli/          — argparse setup, argument types, completion
+    client.py     — builds and sends the actual HTTP request
+    models.py     — typed request/response wrappers
+    output/
+      formatters/ — one file per concern: colors, json, headers
+      processing.py — chains formatters together
+    plugins/      — auth plugin registry (loaded via entry_points)
+designDecisions:
+  - "Argument parsing is entirely separate from execution — CLI flags produce a plain data structure (`RequestsHTTPieSession` args), not side effects, which makes the parsing layer testable without network mocking."
+  - "Output formatting is a pipeline of small formatter objects rather than a single format() function, so adding `--pretty=colors` doesn't touch JSON formatting code."
+  - "Auth methods are plugins registered via setuptools entry_points, which is more machinery than a small project needs, but pays off because HTTPie explicitly wants third-party auth plugins."
+patterns:
+  - "Formatter pipeline (chain of small single-purpose objects) instead of one god function"
+  - "Typed argument namespace as the boundary between parsing and execution"
+  - "Plugin registry via entry_points for extensibility they actually needed (external auth plugins exist)"
+learned:
+  - "Separating 'parse args into data' from 'act on data' made me rethink a CLI I'd built where argparse callbacks directly mutated global state — that's much harder to test."
+  - "Plugin registries via entry_points are worth the ceremony only when you actually expect third parties to extend you; otherwise it's indirection with no payoff."
+improve:
+  - "The output formatter pipeline is elegant but the ordering dependencies between formatters (e.g. colorizing must happen before or after JSON pretty-printing depending on flags) are implicit — a comment or explicit stage enum would help."
+references:
+  - label: "httpie/httpie on GitHub"
+    url: "https://github.com/httpie/httpie"
+relatedNotes: []
+relatedBuilds: ["rag-eval-harness"]
+tags: ["CLI", "Python", "Code Reading"]
+---
+
+## Why I read this
+
+I wanted a second opinion — beyond "argparse and print statements" — on structuring a CLI tool that needs to support multiple output formats and pluggable auth. HTTPie is small enough to read end to end in an afternoon and has real production usage backing its design choices.
+
+## The one idea I took
+
+The formatter pipeline. Instead of a single function branching on every `--pretty`/`--print` flag combination, each concern (headers, body, colors) is its own formatter object that either passes data through unchanged or transforms it. Composing them is just a list. I used this pattern directly in the [RAG Eval Harness](/builds/rag-eval-harness) build's report output.
+
+## Where I'd push back
+
+The entry_points plugin registry for auth methods is more infrastructure than most CLIs need. It's justified here because HTTPie genuinely has third-party auth plugins in the wild — for an internal tool with one team writing all the "plugins," I'd just use a plain dict registry.

@@ -1,0 +1,48 @@
+---
+title: "Reading Ollama's model runner"
+date: 2026-02-10
+repository: "ollama/ollama"
+purpose: "Understand how Ollama manages model lifecycle — loading, VRAM accounting, and eviction — across concurrent requests."
+architecture: "A Go server process fronts a per-model 'runner' subprocess (llama.cpp under the hood). The server tracks loaded models and their memory footprint, and evicts the least-recently-used runner when a new model won't fit."
+folderStructure: |
+  ollama/
+    server/       # HTTP API, request routing
+    llm/          # runner lifecycle, scheduling
+    gpu/          # VRAM detection per platform
+    convert/      # GGUF conversion tooling
+designDecisions:
+  - "Model runners are separate OS processes, not goroutines — a crash in llama.cpp can't take down the API server."
+  - "VRAM budget is estimated before load, not measured after, trading some accuracy for the ability to reject a request before wasting a slow load-then-OOM cycle."
+patterns:
+  - "LRU eviction keyed by 'last used' timestamp on each runner, checked lazily on the next load request rather than on a timer — no background sweep needed."
+  - "Health-checking a subprocess over a Unix socket instead of parsing stdout, which sidesteps the usual log-scraping fragility."
+learned:
+  - "Estimating VRAM needs ahead of time is much cheaper to operate than measuring after the fact, even though the estimate is sometimes wrong by a few hundred MB."
+  - "Putting the risky C++ inference code in its own process is a small amount of IPC overhead for a large reliability win."
+improve:
+  - "The eviction check only runs on new load requests, so a runner can sit idle holding VRAM for a long time between requests if nothing new comes in — a background sweep would reclaim it sooner."
+references:
+  - label: "Ollama GitHub"
+    url: "https://github.com/ollama/ollama"
+tags: ["LLM Infra", "Go", "Systems"]
+---
+
+import Callout from '../../components/Callout.astro';
+
+Wanted to see how a project handles the "many models, one GPU" problem without a scheduler like Kubernetes doing the work. Ollama's answer is refreshingly small: one process per loaded model, and an LRU eviction check that only runs when it actually matters.
+
+## Process boundary as a reliability feature
+
+The inference runner (a thin wrapper around llama.cpp) is a separate OS process from the API server. If a model crashes the runner — bad GGUF file, driver issue, whatever — the server catches the dead socket and returns an error instead of going down with it. That's a lot of resilience for the cost of a `fork`/`exec` and a Unix socket.
+
+<Callout type="note">
+This only works because the runner protocol is small (load, generate, unload). A chattier IPC surface would make the process boundary expensive instead of nearly free.
+</Callout>
+
+## VRAM accounting is a guess, and that's fine
+
+Before loading a model, the server estimates its VRAM footprint from the GGUF metadata and compares against free memory reported by the GPU driver. It's wrong sometimes — quantization overhead and KV cache growth aren't accounted for precisely — but being roughly right before the load is worth more than being exactly right after an OOM already happened mid-request.
+
+## Eviction is lazy, on purpose
+
+There's no background goroutine sweeping idle runners. Eviction only gets checked when a new load request needs the memory. Simpler to reason about, and correct as long as you don't mind an idle runner holding onto VRAM longer than strictly necessary — which is the one thing I'd change if I were pushing this to a shared multi-tenant box.

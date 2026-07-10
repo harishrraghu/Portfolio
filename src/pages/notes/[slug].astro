@@ -1,0 +1,43 @@
+---
+import ArticleLayout from '../../layouts/ArticleLayout.astro';
+import Tag from '../../components/Tag.astro';
+import PostNav from '../../components/PostNav.astro';
+import { getCollection, type CollectionEntry } from 'astro:content';
+import { readingTime } from '../../lib/readingTime';
+import { allPosts } from '../../lib/collections';
+
+export async function getStaticPaths() {
+  const notes = await getCollection('notes');
+  return notes.map((note) => ({ params: { slug: note.slug }, props: { note } }));
+}
+
+interface Props {
+  note: CollectionEntry<'notes'>;
+}
+
+const { note } = Astro.props;
+const { Content, headings } = await note.render();
+const time = readingTime(note.body);
+
+const posts = await allPosts();
+const index = posts.findIndex((p) => p.href === `/notes/${note.slug}`);
+const older = posts[index + 1] ?? null;
+const newer = index > 0 ? posts[index - 1] : null;
+---
+
+<ArticleLayout
+  title={note.data.title}
+  description={note.data.summary}
+  date={note.data.date}
+  updated={note.data.updated}
+  headings={headings}
+  eyebrow={`Note · ${time}`}
+>
+  <div class="mb-8 flex flex-wrap gap-2">
+    {note.data.tags.map((t) => <Tag label={t} />)}
+  </div>
+
+  <Content />
+
+  <PostNav older={older} newer={newer} />
+</ArticleLayout>

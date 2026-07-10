@@ -1,0 +1,67 @@
+---
+import { SITE } from '../lib/site';
+
+const pathname = Astro.url.pathname;
+const isHome = pathname === '/' || pathname === '';
+// Every content section rolls up under "Writing" in the nav; the writing list now lives at "/".
+const writingPrefixes = ['/notes', '/analyses', '/architecture', '/builds'];
+const isWriting = isHome || writingPrefixes.some((p) => pathname.startsWith(p));
+
+const links = [
+  { href: '/', label: 'Writing', active: isWriting },
+  { href: '/about', label: 'About', active: pathname === '/about' },
+  { href: SITE.github, label: 'GitHub', external: true, active: false },
+];
+---
+
+<header class="sticky top-0 z-40 border-b backdrop-blur" style="border-color: var(--border); background-color: color-mix(in srgb, var(--bg) 85%, transparent);">
+  <nav class="mx-auto flex max-w-4xl items-center justify-between px-6 py-4">
+    <a href="/" class="display text-xl tracking-tight" style="color: var(--ink);">
+      Expert<span style="color: var(--accent);">-</span>ish
+    </a>
+    <div class="flex items-center gap-5 text-sm" style="color: var(--muted);">
+      {links.map((l) => (
+        <a
+          href={l.href}
+          target={l.external ? '_blank' : undefined}
+          rel={l.external ? 'noopener' : undefined}
+          aria-current={l.active ? 'page' : undefined}
+          class:list={['hidden hover:text-[var(--accent)] sm:inline transition-colors', l.active && 'nav-active']}
+        >{l.label}{l.external && <span aria-hidden="true"> ↗</span>}</a>
+      ))}
+    </div>
+  </nav>
+  <div class="flex gap-4 overflow-x-auto px-6 pb-3 text-sm sm:hidden" style="color: var(--muted);">
+    {links.map((l) => (
+      <a
+        href={l.href}
+        target={l.external ? '_blank' : undefined}
+        rel={l.external ? 'noopener' : undefined}
+        aria-current={l.active ? 'page' : undefined}
+        class:list={['whitespace-nowrap', l.active && 'nav-active']}
+      >{l.label}</a>
+    ))}
+  </div>
+</header>
+
+<style>
+  .nav-active {
+    position: relative;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .nav-active::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -6px;
+    height: 2px;
+    background: var(--accent);
+    transform-origin: left;
+    animation: nav-underline 350ms cubic-bezier(0.25, 1, 0.5, 1) both;
+  }
+  @keyframes nav-underline {
+    from { transform: scaleX(0); }
+  }
+</style>

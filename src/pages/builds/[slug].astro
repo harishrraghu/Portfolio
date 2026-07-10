@@ -1,0 +1,84 @@
+---
+import ArticleLayout from '../../layouts/ArticleLayout.astro';
+import Tag from '../../components/Tag.astro';
+import StatusBadge from '../../components/StatusBadge.astro';
+import Timeline from '../../components/Timeline.astro';
+import PostNav from '../../components/PostNav.astro';
+import { getCollection, type CollectionEntry } from 'astro:content';
+import { readingTime } from '../../lib/readingTime';
+import { allPosts } from '../../lib/collections';
+
+export async function getStaticPaths() {
+  const builds = await getCollection('builds');
+  return builds.map((build) => ({ params: { slug: build.slug }, props: { build } }));
+}
+
+interface Props {
+  build: CollectionEntry<'builds'>;
+}
+
+const { build } = Astro.props;
+const { Content, headings } = await build.render();
+const time = readingTime(build.body);
+
+const posts = await allPosts();
+const index = posts.findIndex((p) => p.href === `/builds/${build.slug}`);
+const older = posts[index + 1] ?? null;
+const newer = index > 0 ? posts[index - 1] : null;
+---
+
+<ArticleLayout
+  title={build.data.title}
+  description={build.data.overview}
+  date={build.data.date}
+  updated={build.data.updated}
+  headings={headings}
+  eyebrow={`Build · ${time}`}
+>
+  <div class="mb-6 flex flex-wrap items-center gap-3">
+    <StatusBadge status={build.data.status} />
+    {build.data.tags.map((t) => <Tag label={t} />)}
+  </div>
+
+  <div class="not-prose mb-8 flex flex-wrap gap-4 text-sm" style="color: var(--muted);">
+    {build.data.demoUrl && (
+      <a href={build.data.demoUrl} class="link-quiet">Live demo</a>
+    )}
+    {build.data.githubUrl && (
+      <a href={build.data.githubUrl} class="link-quiet">Source</a>
+    )}
+  </div>
+
+  <div class="not-prose mb-8 flex flex-wrap gap-2">
+    {build.data.techStack.map((t) => <Tag label={t} />)}
+  </div>
+
+  <p class="mb-8 border-l-2 pl-4 text-sm" style="border-color: var(--border); color: var(--muted);">
+    {build.data.problem}
+  </p>
+
+  <Content />
+
+  {build.data.timeline.length > 0 && (
+    <div class="not-prose mt-10">
+      <h2 class="mb-4 text-lg font-semibold" style="color: var(--ink);">Timeline</h2>
+      <Timeline entries={build.data.timeline} />
+    </div>
+  )}
+
+  {(build.data.relatedNotes.length > 0 || build.data.relatedArchitecture.length > 0) && (
+    <div class="not-prose mt-10 border-t pt-6" style="border-color: var(--border);">
+      <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide" style="color: var(--muted);">Related</h2>
+      <ul class="space-y-1 text-sm">
+        {build.data.relatedNotes.map((slug) => (
+          <li><a href={`/notes/${slug}`} class="link-quiet">{slug}</a></li>
+        ))}
+        {build.data.relatedArchitecture.map((slug) => (
+          <li><a href={`/architecture/${slug}`} class="link-quiet">{slug}</a></li>
+        ))}
+      </ul>
+    </div>
+  )}
+
+  <PostNav older={older} newer={newer} />
+</ArticleLayout>

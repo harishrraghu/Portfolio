@@ -1,0 +1,39 @@
+---
+title: "Prompt caching: what actually saved us money"
+date: 2026-06-05
+status: completed
+overview: "A drop-in cache in front of our LLM calls, keyed on the exact rendered prompt, that cut our token spend on repeat support queries by about a third."
+problem: "Support agents were re-asking the model near-identical questions across tickets (same product, same error message, slightly different phrasing in the surrounding chat). We were paying full price to regenerate the same answer over and over."
+techStack: ["Redis", "Python", "OpenAI API"]
+tags: ["Cost", "Caching", "LLM Infra"]
+githubUrl: "#"
+timeline:
+  - date: 2026-05-18
+    label: "Logged a week of prod prompts to see how much exact-match repetition actually existed."
+  - date: 2026-05-27
+    label: "Shipped a Redis cache keyed on a hash of the rendered prompt + model + temperature."
+  - date: 2026-06-05
+    label: "Added a short TTL and a manual-bust endpoint for when the underlying doc set changes."
+relatedNotes: []
+relatedArchitecture: ["retrieval-pipeline-tradeoffs"]
+---
+
+import Callout from '../../components/Callout.astro';
+
+Before building anything, I logged a week of production prompts and diffed them. About 22% were byte-identical to a prompt we'd already sent in the last 24 hours — same retrieved context, same question. That's pure waste, and the fix didn't need to be clever.
+
+## What shipped
+
+A cache sits in front of the model call: hash the fully-rendered prompt (post-retrieval, post-template) plus model name and temperature, look it up in Redis, return the cached completion on a hit. Miss falls through to the real call and writes the result back with a 6-hour TTL.
+
+<Callout type="tip">
+Hashing the *rendered* prompt, not the user's raw question, is what makes this work — two different questions that retrieve the same context and render the same final prompt should share a cache entry, and they do.
+</Callout>
+
+## Why 6 hours, not longer
+
+Retrieved context can go stale if the underlying docs change. A 6-hour TTL bounds how long a doc edit takes to show up in answers, without needing a cache-invalidation pipeline tied to the doc-update queue. There's also a manual bust endpoint for the rare case where an answer needs to be wrong for zero minutes, not six hours.
+
+## What I'd change
+
+Exact-match hashing misses near-duplicate prompts (same intent, differently worded context ordering). A semantic cache — embed the prompt, check cosine similarity against recent cache keys — would catch more hits, but it's a bigger system with its own false-positive risk. Not worth it yet at our repetition rate.

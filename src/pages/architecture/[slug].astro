@@ -1,0 +1,86 @@
+---
+import ArticleLayout from '../../layouts/ArticleLayout.astro';
+import Tag from '../../components/Tag.astro';
+import PostNav from '../../components/PostNav.astro';
+import { getCollection, type CollectionEntry } from 'astro:content';
+import { readingTime } from '../../lib/readingTime';
+import { allPosts } from '../../lib/collections';
+
+export async function getStaticPaths() {
+  const entries = await getCollection('architecture');
+  return entries.map((entry) => ({ params: { slug: entry.slug }, props: { entry } }));
+}
+
+interface Props {
+  entry: CollectionEntry<'architecture'>;
+}
+
+const { entry } = Astro.props;
+const { Content, headings } = await entry.render();
+const time = readingTime(entry.body);
+const d = entry.data;
+
+const posts = await allPosts();
+const index = posts.findIndex((p) => p.href === `/architecture/${entry.slug}`);
+const older = posts[index + 1] ?? null;
+const newer = index > 0 ? posts[index - 1] : null;
+---
+
+<ArticleLayout title={d.title} description={d.problem} date={d.date} headings={headings} eyebrow={`Architecture · ${time}`}>
+  <div class="mb-8 flex flex-wrap gap-2">
+    {d.tags.map((t) => <Tag label={t} />)}
+  </div>
+
+  <h2>Problem</h2>
+  <p>{d.problem}</p>
+
+  <Content />
+
+  {d.tradeoffs.length > 0 && (
+    <>
+      <h2>Tradeoffs</h2>
+      <ul>{d.tradeoffs.map((item) => <li>{item}</li>)}</ul>
+    </>
+  )}
+
+  {d.scaling && (
+    <>
+      <h2>Scaling</h2>
+      <p>{d.scaling}</p>
+    </>
+  )}
+
+  {d.failureModes.length > 0 && (
+    <>
+      <h2>Failure modes</h2>
+      <ul>{d.failureModes.map((item) => <li>{item}</li>)}</ul>
+    </>
+  )}
+
+  {d.observations.length > 0 && (
+    <>
+      <h2>Observations</h2>
+      <ul>{d.observations.map((item) => <li>{item}</li>)}</ul>
+    </>
+  )}
+
+  {d.questions.length > 0 && (
+    <>
+      <h2>Open questions</h2>
+      <ul>{d.questions.map((item) => <li>{item}</li>)}</ul>
+    </>
+  )}
+
+  {d.references.length > 0 && (
+    <>
+      <h2>References</h2>
+      <ul>
+        {d.references.map((ref) => (
+          <li><a href={ref.url}>{ref.label}</a></li>
+        ))}
+      </ul>
+    </>
+  )}
+
+  <PostNav older={older} newer={newer} />
+</ArticleLayout>

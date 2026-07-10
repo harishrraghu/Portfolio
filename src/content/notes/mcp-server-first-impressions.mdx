@@ -1,0 +1,28 @@
+---
+title: "MCP servers: first impressions"
+date: 2026-06-20
+summary: "The Model Context Protocol's tool/resource split is the right abstraction, but auth story across servers is still rough."
+tags: ["MCP", "Agents"]
+---
+
+Spent a week wiring three MCP servers (filesystem, a Postgres read-only server, and a small internal one) into an agent harness. Notes while it's fresh.
+
+## What's good
+
+The tools/resources/prompts split maps cleanly onto how agents actually consume context. Resources being distinct from tools means a client can list "things I can read" separately from "things I can do," which made our permissioning logic simpler than I expected.
+
+## Rough edges
+
+- Every server has its own idea of how to pass credentials. Some want env vars, some want a config file, one wanted both.
+- Error messages from tool calls are inconsistent enough that our agent sometimes retries a call that will never succeed (e.g. a malformed query) because the error doesn't clearly signal "don't retry."
+- Streaming large resource reads back through stdio transport is noticeably slower than a direct HTTP call would be.
+
+## Where this is going
+
+Given the ecosystem is this young, I'd rather write one thin internal wrapper that normalizes auth and retry semantics across our servers than wait for every server author to converge on a convention. That's the next build.
+
+$$
+\text{latency}_{\text{total}} = \text{latency}_{\text{transport}} + \text{latency}_{\text{tool}}
+$$
+
+The transport overhead above is small per-call but adds up across a multi-step agent loop — worth measuring before blaming the model for slowness.
