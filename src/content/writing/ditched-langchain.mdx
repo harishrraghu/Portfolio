@@ -1,0 +1,25 @@
+---
+title: "Why we ditched LangChain for a 200-line retriever"
+kind: Note
+date: 2026-07-02
+summary: "The abstraction was solving problems we didn't have and hiding the two calls (embed, then query) that mattered."
+tags: ["RAG", "Notes"]
+---
+
+We started our retrieval pipeline on LangChain because it's the default answer to "how do I do RAG." Six months in, we ripped it out for a retriever that's about 200 lines of plain Python calling Postgres and the embeddings API directly.
+
+## What LangChain was actually doing for us
+
+Not much, by the end. We used exactly one retriever class, one text splitter, and one vector-store adapter. Everything else — the chain abstractions, the callback system, the version-to-version breaking changes in the interfaces we did use — was overhead with no corresponding benefit.
+
+## The rewrite
+
+Two functions: `embed(text) -> vector` and `search(vector, k) -> chunks`, plus the hybrid-search logic described in [Retrieval pipeline: tradeoffs at our scale](/writing/retrieval-pipeline-tradeoffs). No chain object, no retriever interface — call the functions where we need results.
+
+## What we lost
+
+Swapping vector stores is no longer a one-line adapter change. That's a real cost if we expect to change stores often. We don't — we've used pgvector for a year and have no plans to move — so it's a cost we're happy to pay for code that's fully legible without jumping through three layers of abstraction to see what actually happens on a query.
+
+## Where LangChain still earns its keep
+
+For a quick prototype touching five different vector stores and three model providers before you know which one you want, the abstraction is genuinely useful. The mistake was leaving it in place long after the pipeline had settled into one shape.

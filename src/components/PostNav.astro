@@ -1,9 +1,12 @@
 ---
-import type { Post } from '../lib/collections';
+interface PostLink {
+  href: string;
+  title: string;
+}
 
 interface Props {
-  older: Post | null;
-  newer: Post | null;
+  older: PostLink | null;
+  newer: PostLink | null;
 }
 
 const { older, newer } = Astro.props;

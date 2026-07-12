@@ -1,0 +1,49 @@
+---
+title: "Retrieval pipeline: tradeoffs at our scale"
+kind: Architecture
+date: 2026-05-01
+problem: "We need sub-second retrieval over ~200k documents for a support-agent RAG pipeline, with re-indexing happening a few times a day as docs change, on a two-person infra budget."
+tradeoffs:
+  - "Managed vector DB (Pinecone/Weaviate Cloud) vs. self-hosted pgvector: chose pgvector because we already run Postgres, and 200k documents is well within what a single well-tuned instance handles — a managed vector DB would be solving a scale problem we don't have."
+  - "Full re-index vs. incremental upsert on doc change: chose incremental upsert keyed by doc hash, because a full re-index of 200k docs takes ~12 minutes and we needed near-real-time updates for a handful of frequently-edited docs."
+  - "Hybrid (BM25 + vector) vs. pure vector search: added Postgres full-text search as a parallel candidate set merged by reciprocal rank fusion, because pure vector search missed exact product-name matches often enough to be a real complaint."
+scaling: "pgvector with HNSW indexing stays comfortably sub-100ms up to a few million rows on modest hardware; we'd expect to revisit this architecture well before that ceiling, likely around 1-2M documents or if query volume outgrows a single read replica."
+failureModes:
+  - "Stale index after a bulk doc import: the upsert worker processes a queue, so a burst of 10k+ changed docs can lag retrieval freshness by several minutes. Mitigated with a queue-depth alert, not fully solved."
+  - "Embedding model version drift: re-embedding all 200k docs after a model upgrade is a multi-hour job with no incremental path today — this is the single biggest operational risk in the system."
+  - "Hybrid search score fusion silently degrades if BM25 and vector score distributions shift (e.g. after a big vocabulary change in new docs) since RRF ranks are robust to scale but not to systematic bias in one leg."
+observations:
+  - "The BM25 leg of hybrid search caught more real user complaints per engineering hour than any embedding model swap we tried."
+  - "HNSW index build time became a bigger operational concern than query latency — build time drove our re-index frequency decisions more than any latency budget did."
+questions:
+  - "At what document count does self-hosted pgvector stop being simpler than a managed vector DB, once you account for on-call burden rather than just raw latency numbers?"
+  - "Should embedding re-generation be incremental (only docs whose content changed since last embed) even across a model version bump, accepting mixed-model embeddings temporarily, to avoid a multi-hour blackout?"
+references:
+  - label: "pgvector README"
+    url: "https://github.com/pgvector/pgvector"
+  - label: "Reciprocal Rank Fusion paper (Cormack et al.)"
+    url: "https://plg.uwaterloo.ca/~gvcormac/cormacksigir09-rrf.pdf"
+tags: ["RAG", "Postgres", "Search"]
+---
+
+import Diagram from '../../components/Diagram.astro';
+import systemDark from '../../diagrams/retrieval-system.dark.svg?raw';
+import systemLight from '../../diagrams/retrieval-system.light.svg?raw';
+import seqDark from '../../diagrams/retrieval-sequence.dark.svg?raw';
+import seqLight from '../../diagrams/retrieval-sequence.light.svg?raw';
+
+## System shape
+
+<Diagram dark={systemDark} light={systemLight} label="Flowchart: doc changes flow through an upsert queue and embed worker into Postgres with pgvector; user queries run hybrid search (vector plus full-text) merged by reciprocal rank fusion into answer generation." />
+
+## Request flow (sequence)
+
+<Diagram dark={seqDark} light={seqLight} label="Sequence diagram: the agent retrieves context via hybrid search, which runs vector and full-text queries against Postgres, fuses the ranked sets, and returns top-k chunks for a grounded answer." />
+
+## Why pgvector over a managed vector DB
+
+Two-person infra team, already running Postgres for everything else, and 200k documents is nowhere near the scale where a purpose-built vector DB earns its operational cost. Revisit this if document count grows 10x or query volume forces us onto multiple read replicas.
+
+## Biggest open risk
+
+Embedding model version drift. There's no incremental re-embed path today, so a model upgrade means an all-at-once multi-hour re-index with a real freshness gap. That's the next thing to fix, not another latency optimization.

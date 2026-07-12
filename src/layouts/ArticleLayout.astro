@@ -16,9 +16,10 @@ interface Props {
   updated?: Date;
   headings?: Heading[];
   eyebrow?: string;
+  slug?: string;
 }
 
-const { title, description, date, updated, headings = [], eyebrow } = Astro.props;
+const { title, description, date, updated, headings = [], eyebrow, slug = 'article-title' } = Astro.props;
 const fmt = (d: Date) => d.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
 ---
 
@@ -31,7 +32,7 @@ const fmt = (d: Date) => d.toLocaleDateString('en-US', { year: 'numeric', month:
     <TOC headings={headings} />
     <article class="prose-body min-w-0">
       {eyebrow && <p class="eyebrow mb-3">{eyebrow}</p>}
-      <h1 class="display mb-3 text-3xl leading-tight sm:text-4xl" style="color: var(--ink);">{title}</h1>
+      <h1 class="display mb-3 text-3xl leading-tight sm:text-4xl" style="color: var(--ink);" transition:name={slug}>{title}</h1>
       <p class="eyebrow mb-10">
         <time datetime={date.toISOString()}>{fmt(date)}</time>
         {updated && <span> · Updated <time datetime={updated.toISOString()}>{fmt(updated)}</time></span>}

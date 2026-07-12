@@ -5,13 +5,17 @@ import { SITE } from '../lib/site';
 const email = SITE.email.replace('mailto:', '');
 ---
 
-<BaseLayout title={`About | ${SITE.name}`} description={SITE.description} hideFooter>
+<BaseLayout
+  title="About"
+  description={`About ${SITE.author} — ${SITE.role} in ${SITE.location} working on RAG pipelines, vector databases, and getting models into production.`}
+  hideFooter
+>
   <section class="pt-10 sm:pt-16 pb-10">
     <div class="flex items-start justify-between gap-8">
       <div class="rise">
-        <p class="eyebrow mb-4">From the Citadel · Bangalore</p>
+        <p class="eyebrow mb-4">{SITE.location}</p>
         <h1 class="display text-4xl sm:text-5xl leading-tight" style="color: var(--ink);">
-          I build AI systems<br />
+          I'm Harish — I build AI systems<br />
           <span class="lilt">and write down <span class="mark">what I learn</span>.</span>
         </h1>
       </div>
@@ -44,7 +48,7 @@ const email = SITE.email.replace('mailto:', '');
 
     <div class="mt-8 max-w-2xl space-y-4 text-base leading-relaxed rise rise-3" style="color: var(--muted);">
       <p>
-        I'm an AI engineer working on RAG pipelines, vector databases, and
+        I'm Harish Raghupathi, an AI engineer working on RAG pipelines, vector databases, and
         getting models into production behind real APIs. Most of what I know
         came from reading other people's code and breaking my own — so this
         site is where I write that down: open-source teardowns, architecture

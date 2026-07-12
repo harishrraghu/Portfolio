@@ -1,0 +1,29 @@
+---
+title: "Chunking strategies that actually worked"
+kind: Note
+date: 2026-04-18
+summary: "Fixed-size chunking was a bad default. Header-aware splitting with overlap fixed most of our retrieval misses."
+tags: ["RAG", "Notes"]
+---
+
+import Callout from '../../components/Callout.astro';
+
+We started with naive fixed-size chunking (500 tokens, 50 overlap) because it's the default in most tutorials. It was mediocre for anything with structure — API docs, runbooks, anything with headers.
+
+## What we changed
+
+1. Split on markdown headers first, so a chunk never straddles two unrelated sections.
+2. Cap chunk size at ~400 tokens *after* the header split, only splitting further if a section is genuinely long.
+3. Keep 15% overlap between the tail of one chunk and the head of the next, not a fixed token count.
+
+<Callout type="note">
+This only matters for structured docs. For prose-heavy content (blog posts, transcripts) plain fixed-size chunking was fine and header-aware splitting added complexity for no measurable gain.
+</Callout>
+
+## Result
+
+Faithfulness score on our eval harness (see the [RAG Eval Harness](/builds/rag-eval-harness) build) went from 0.71 to 0.86 on the structured-docs subset, with no change on the prose subset. Cheap win, worth doing before reaching for a fancier retriever.
+
+## Open question
+
+Semantic chunking (embedding-similarity-based splits) is the obvious next step, but it roughly doubles indexing cost. Haven't found a case yet where header-aware splitting wasn't good enough to justify that.

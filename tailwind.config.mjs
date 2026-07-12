@@ -16,7 +16,7 @@ export default {
       fontFamily: {
         sans: ['Inter Variable', 'ui-sans-serif', 'system-ui', 'sans-serif'],
         serif: ['Newsreader Variable', 'Georgia', 'serif'],
-        mono: ['JetBrains Mono Variable', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas', 'monospace'],
+        mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas', 'monospace'],
       },
       maxWidth: {
         prose: '68ch',

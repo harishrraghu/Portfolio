@@ -1,0 +1,9 @@
+# Old taxonomy (notes/analyses/architecture/builds) -> writing/projects
+/notes/ditched-langchain /writing/ditched-langchain 301
+/notes/chunking-strategies-that-worked /writing/chunking-strategies-that-worked 301
+/notes/mcp-server-first-impressions /writing/mcp-server-first-impressions 301
+/analyses/httpie-cli-structure /writing/httpie-cli-structure 301
+/analyses/ollama-model-runner /writing/ollama-model-runner 301
+/architecture/retrieval-pipeline-tradeoffs /writing/retrieval-pipeline-tradeoffs 301
+/builds/rag-eval-harness /projects/rag-eval-harness 301
+/builds/prompt-cache /projects/prompt-cache 301

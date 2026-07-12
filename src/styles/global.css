@@ -1,8 +1,8 @@
+/* Two families only: Inter (body) and Newsreader (display). Italic display
+   text is browser-synthesized (font-synthesis) — not worth a 100KB face.
+   Mono is the system stack. */
 @import '@fontsource-variable/inter';
 @import '@fontsource-variable/newsreader';
-@import '@fontsource-variable/newsreader/wght-italic.css';
-@import '@fontsource-variable/jetbrains-mono';
-@import 'katex/dist/katex.min.css';
 
 @tailwind base;
 @tailwind components;
@@ -14,6 +14,7 @@
   --border: #1f2c44;
   --ink: #f2f4f9;
   --muted: #93a2ba;
+  --card-meta: #8a99b3; /* dimmer than --muted but still ≥4.5:1 on --surface */
   --accent-ink: #0a111f;
 
   /* accent palette: maester gold */
@@ -26,6 +27,7 @@
   --border: #e5e7eb;
   --ink: #101828;
   --muted: #5f6b7a;
+  --card-meta: #6a7686;
   --accent-ink: #101828;
 }
 
@@ -121,8 +123,8 @@ a {
 
 /* Small mono label: dates, section eyebrows, post types. */
 .eyebrow {
-  font-family: 'JetBrains Mono Variable', ui-monospace, monospace;
-  font-size: 0.7rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.75rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--muted);
@@ -246,7 +248,7 @@ a {
 }
 
 .prose-body code {
-  font-family: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.85em;
 }
 
@@ -281,97 +283,45 @@ a {
   text-align: left;
 }
 
-/* ---------- writing index rows ---------- */
-/* Tighter, divider-based rhythm for single-kind listing pages (analyses,
-   architecture, builds, notes) — deliberately plainer than the homepage's
-   boxed .post-card feed so the two listing styles don't read as the same
-   card grid repeated everywhere. */
+/* ---------- chrome: skip link, theme toggle, diagrams, external arrows ---------- */
 
-.post-row {
-  display: grid;
-  grid-template-columns: 6rem 1fr;
-  gap: 1rem;
-  align-items: baseline;
-  padding: 0.85rem 0;
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+/* Keyboard users skip the sticky nav; visible only on focus. */
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -100px;
+  z-index: 60;
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 0.85rem;
   text-decoration: none;
 }
-
-.post-row:first-child {
-  padding-top: 0;
+.skip-link:focus {
+  top: 1rem;
 }
 
-.post-row:last-child {
-  border-bottom: none;
-}
+/* Theme toggle shows the icon for the theme you'd switch TO. */
+.theme-icon-moon { display: none; }
+:root[data-theme='light'] .theme-icon-moon { display: block; }
+:root[data-theme='light'] .theme-icon-sun { display: none; }
 
-.post-row-date {
-  padding-top: 0.2rem;
-}
+/* Pre-rendered diagram SVGs: one variant per theme (dark is the no-attribute
+   default, matching themeInit). */
+.diagram svg { max-width: 100%; height: auto; }
+.diagram .diagram-light { display: none; }
+:root[data-theme='light'] .diagram .diagram-light { display: block; }
+:root[data-theme='light'] .diagram .diagram-dark { display: none; }
 
-.post-row-title {
-  font-weight: 600;
-  font-size: 1rem;
-  color: var(--ink);
-  transition: color 120ms ease;
+/* External-link arrows nudge up-right on hover — same easing as the
+   article back-link arrow. */
+.ext-arrow {
+  display: inline-block;
+  transition: transform 120ms ease;
 }
-
-.post-row:hover .post-row-title {
-  color: var(--accent);
-}
-
-.post-row-summary {
-  margin-top: 0.25rem;
-  font-size: 0.875rem;
-  line-height: 1.5;
-  color: var(--muted);
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 1;
-  -webkit-box-orient: vertical;
-}
-
-.post-row-meta {
-  margin-top: 0.4rem;
-  font-family: 'JetBrains Mono Variable', ui-monospace, monospace;
-  font-size: 0.7rem;
-  letter-spacing: 0.02em;
-  color: var(--muted);
-  opacity: 0.8;
-}
-
-/* Same staggered rise as the homepage's .post-card feed, so the two listing
-   styles feel like one system on load rather than one animated and one not. */
-@keyframes row-rise {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-}
-.post-row {
-  animation: row-rise 400ms cubic-bezier(0.25, 1, 0.5, 1) backwards;
-}
-.post-row:nth-child(n+9) {
-  animation-delay: 320ms;
-}
-.post-row:nth-child(1) { animation-delay: 40ms; }
-.post-row:nth-child(2) { animation-delay: 80ms; }
-.post-row:nth-child(3) { animation-delay: 120ms; }
-.post-row:nth-child(4) { animation-delay: 160ms; }
-.post-row:nth-child(5) { animation-delay: 200ms; }
-.post-row:nth-child(6) { animation-delay: 240ms; }
-.post-row:nth-child(7) { animation-delay: 280ms; }
-.post-row:nth-child(8) { animation-delay: 320ms; }
-
-@media (max-width: 480px) {
-  .post-row {
-    grid-template-columns: 1fr;
-    gap: 0.15rem;
-  }
-  .post-row-date {
-    padding-top: 0;
-    order: -1;
-  }
+a:hover .ext-arrow {
+  transform: translate(2px, -2px);
 }
 
 @media (prefers-reduced-motion: reduce) {
