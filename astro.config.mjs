@@ -2,6 +2,8 @@ import { defineConfig } from 'astro/config';
 import tailwind from '@astrojs/tailwind';
 import mdx from '@astrojs/mdx';
 import sitemap from '@astrojs/sitemap';
+import remarkMath from 'remark-math';
+import rehypeKatex from 'rehype-katex';
 import { SITE } from './src/lib/site';
 
 // Deliberately static output: no SSR/edge functionality is used anywhere on
@@ -16,6 +18,8 @@ export default defineConfig({
   },
   integrations: [tailwind({ applyBaseStyles: false }), mdx(), sitemap()],
   markdown: {
+    remarkPlugins: [remarkMath],
+    rehypePlugins: [rehypeKatex],
     shikiConfig: {
       themes: {
         light: 'github-light',
