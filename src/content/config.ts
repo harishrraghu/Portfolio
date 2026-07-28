@@ -59,4 +59,18 @@ const projects = defineCollection({
   }),
 });
 
-export const collections = { writing, projects };
+const papers = defineCollection({
+  type: 'content',
+  schema: z.object({
+    title: z.string(),
+    status: z.enum(['queue', 'published']).default('queue'),
+    date: z.coerce.date(),
+    sourceUrl: z.string().url(),
+    discussUrl: z.string().url().optional(),
+    via: z.string().url().default('https://tdd.cat/'),
+    description: z.string(),
+    tags: z.array(z.string()).default([]),
+  }),
+});
+
+export const collections = { writing, projects, papers };

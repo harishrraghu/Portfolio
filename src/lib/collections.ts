@@ -14,7 +14,7 @@ export interface Post {
   date: Date;
   href: string;
   slug: string;
-  kind?: 'Note' | 'Analysis' | 'Architecture';
+  kind?: 'Note' | 'Analysis' | 'Architecture' | 'Paper';
   summary: string;
   tags: string[];
   minutes: number;
@@ -26,11 +26,16 @@ export function writingSummary(data: CollectionEntry<'writing'>['data']): string
   return data.summary ?? data.purpose ?? data.problem ?? '';
 }
 
-// The homepage feed: every writing entry, date-sorted. Projects live on /projects.
+// The homepage feed: every writing entry plus published paper write-ups,
+// date-sorted. Papers live in their own directory (Keystatic + nightly ingest
+// manage it) but render as ordinary writing. Projects live on /projects.
 export async function allPosts(): Promise<Post[]> {
-  const writing = await getCollection('writing');
-  return publishedOnly(writing)
-    .map((e): Post => ({
+  const [writing, papers] = await Promise.all([
+    getCollection('writing'),
+    getCollection('papers', (e) => e.data.status === 'published'),
+  ]);
+  return [
+    ...publishedOnly(writing).map((e): Post => ({
       title: e.data.title,
       date: e.data.date,
       href: `/writing/${e.slug}`,
@@ -39,8 +44,18 @@ export async function allPosts(): Promise<Post[]> {
       summary: writingSummary(e.data),
       tags: e.data.tags,
       minutes: readingMinutes(e.body),
-    }))
-    .sort((a, b) => b.date.valueOf() - a.date.valueOf());
+    })),
+    ...papers.map((e): Post => ({
+      title: e.data.title,
+      date: e.data.date,
+      href: `/writing/${e.slug}`,
+      slug: e.slug,
+      kind: 'Paper',
+      summary: e.data.description,
+      tags: e.data.tags,
+      minutes: readingMinutes(e.body),
+    })),
+  ].sort((a, b) => b.date.valueOf() - a.date.valueOf());
 }
 
 export async function allProjects(): Promise<CollectionEntry<'projects'>[]> {

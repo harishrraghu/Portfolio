@@ -2,21 +2,33 @@ import { defineConfig } from 'astro/config';
 import tailwind from '@astrojs/tailwind';
 import mdx from '@astrojs/mdx';
 import sitemap from '@astrojs/sitemap';
+import react from '@astrojs/react';
+import markdoc from '@astrojs/markdoc';
+import keystatic from '@keystatic/astro';
+import cloudflare from '@astrojs/cloudflare';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import { SITE } from './src/lib/site';
 
-// Deliberately static output: no SSR/edge functionality is used anywhere on
-// this site. Deploy the `dist/` output to Cloudflare Pages as-is
-// (_redirects and _headers in public/ are picked up automatically).
+// Hybrid output: everything prerenders to static files (same as before) except
+// the /keystatic admin routes, which need SSR. Deploy target is Cloudflare
+// Pages (_redirects and _headers in public/ are picked up automatically).
 export default defineConfig({
   site: SITE.url,
-  output: 'static',
+  output: 'hybrid',
+  adapter: cloudflare(),
   prefetch: {
     prefetchAll: true,
     defaultStrategy: 'hover',
   },
-  integrations: [tailwind({ applyBaseStyles: false }), mdx(), sitemap()],
+  integrations: [
+    tailwind({ applyBaseStyles: false }),
+    mdx(),
+    sitemap(),
+    react(),
+    markdoc(),
+    keystatic(),
+  ],
   markdown: {
     remarkPlugins: [remarkMath],
     rehypePlugins: [rehypeKatex],

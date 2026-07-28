@@ -7,20 +7,27 @@ import { readingTime } from '../../lib/readingTime';
 import { allPosts, writingSummary } from '../../lib/collections';
 
 export async function getStaticPaths() {
-  const entries = await getCollection('writing');
-  return entries.map((entry) => ({ params: { slug: entry.slug }, props: { entry } }));
+  // Paper write-ups live in their own collection (Keystatic + nightly ingest)
+  // but publish under /writing like everything else. Queue drafts never build.
+  const [writing, papers] = await Promise.all([
+    getCollection('writing'),
+    getCollection('papers', (e) => e.data.status === 'published'),
+  ]);
+  return [...writing, ...papers].map((entry) => ({ params: { slug: entry.slug }, props: { entry } }));
 }
 
 interface Props {
-  entry: CollectionEntry<'writing'>;
+  entry: CollectionEntry<'writing'> | CollectionEntry<'papers'>;
 }
 
 const { entry } = Astro.props;
 const { Content, headings } = await entry.render();
 const time = readingTime(entry.body);
-const d = entry.data;
-const summary = writingSummary(d);
-const eyebrow = [d.kind, d.repository, time].filter(Boolean).join(' · ');
+const paper = entry.collection === 'papers' ? entry.data : null;
+// Writing-only extras read through `d`; papers simply don't have them.
+const d = entry.data as CollectionEntry<'writing'>['data'];
+const summary = paper ? paper.description : writingSummary(d);
+const eyebrow = [paper ? 'Paper' : d.kind, d.repository, time].filter(Boolean).join(' · ');
 
 const posts = await allPosts();
 const index = posts.findIndex((p) => p.slug === entry.slug);
@@ -38,7 +45,7 @@ const newer = index > 0 ? posts[index - 1] : null;
   slug={entry.slug}
 >
   <div class="mb-8 flex flex-wrap gap-2">
-    {d.tags.map((t) => <Tag label={t} />)}
+    {(d.tags ?? []).map((t) => <Tag label={t} />)}
   </div>
 
   {d.purpose && (
@@ -66,35 +73,35 @@ const newer = index > 0 ? posts[index - 1] : null;
 
   <Content />
 
-  {d.designDecisions.length > 0 && (
+  {!!d.designDecisions?.length && (
     <>
       <h2>Design decisions</h2>
       <ul>{d.designDecisions.map((item) => <li>{item}</li>)}</ul>
     </>
   )}
 
-  {d.patterns.length > 0 && (
+  {!!d.patterns?.length && (
     <>
       <h2>Patterns worth reusing</h2>
       <ul>{d.patterns.map((item) => <li>{item}</li>)}</ul>
     </>
   )}
 
-  {d.learned.length > 0 && (
+  {!!d.learned?.length && (
     <>
       <h2>What I learned</h2>
       <ul>{d.learned.map((item) => <li>{item}</li>)}</ul>
     </>
   )}
 
-  {d.improve.length > 0 && (
+  {!!d.improve?.length && (
     <>
       <h2>What I'd improve</h2>
       <ul>{d.improve.map((item) => <li>{item}</li>)}</ul>
     </>
   )}
 
-  {d.tradeoffs.length > 0 && (
+  {!!d.tradeoffs?.length && (
     <>
       <h2>Tradeoffs</h2>
       <ul>{d.tradeoffs.map((item) => <li>{item}</li>)}</ul>
@@ -108,28 +115,28 @@ const newer = index > 0 ? posts[index - 1] : null;
     </>
   )}
 
-  {d.failureModes.length > 0 && (
+  {!!d.failureModes?.length && (
     <>
       <h2>Failure modes</h2>
       <ul>{d.failureModes.map((item) => <li>{item}</li>)}</ul>
     </>
   )}
 
-  {d.observations.length > 0 && (
+  {!!d.observations?.length && (
     <>
       <h2>Observations</h2>
       <ul>{d.observations.map((item) => <li>{item}</li>)}</ul>
     </>
   )}
 
-  {d.questions.length > 0 && (
+  {!!d.questions?.length && (
     <>
       <h2>Open questions</h2>
       <ul>{d.questions.map((item) => <li>{item}</li>)}</ul>
     </>
   )}
 
-  {d.references.length > 0 && (
+  {!!d.references?.length && (
     <>
       <h2>References</h2>
       <ul>
@@ -138,6 +145,15 @@ const newer = index > 0 ? posts[index - 1] : null;
         ))}
       </ul>
     </>
+  )}
+
+  {paper && (
+    <p class="mt-10 text-sm" style="color: var(--muted);">
+      Source: <a href={paper.sourceUrl} target="_blank" rel="noopener" class="link-quiet">{paper.sourceUrl}</a>
+      {paper.discussUrl && <> · Discussion: <a href={paper.discussUrl} target="_blank" rel="noopener" class="link-quiet">{paper.discussUrl}</a></>}
+      <br />
+      Found via <a href={paper.via} target="_blank" rel="noopener" class="link-quiet">The Daily Diff</a>.
+    </p>
   )}
 
   <PostNav older={older} newer={newer} />
