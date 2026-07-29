@@ -7,27 +7,20 @@ import { readingTime } from '../../lib/readingTime';
 import { allPosts, writingSummary } from '../../lib/collections';
 
 export async function getStaticPaths() {
-  // Paper write-ups live in their own collection (Keystatic + nightly ingest)
-  // but publish under /writing like everything else. Queue drafts never build.
-  const [writing, papers] = await Promise.all([
-    getCollection('writing'),
-    getCollection('papers', (e) => e.data.status === 'published'),
-  ]);
-  return [...writing, ...papers].map((entry) => ({ params: { slug: entry.slug }, props: { entry } }));
+  const entries = await getCollection('writing');
+  return entries.map((entry) => ({ params: { slug: entry.slug }, props: { entry } }));
 }
 
 interface Props {
-  entry: CollectionEntry<'writing'> | CollectionEntry<'papers'>;
+  entry: CollectionEntry<'writing'>;
 }
 
 const { entry } = Astro.props;
 const { Content, headings } = await entry.render();
 const time = readingTime(entry.body);
-const paper = entry.collection === 'papers' ? entry.data : null;
-// Writing-only extras read through `d`; papers simply don't have them.
-const d = entry.data as CollectionEntry<'writing'>['data'];
-const summary = paper ? paper.description : writingSummary(d);
-const eyebrow = [paper ? 'Paper' : d.kind, d.repository, time].filter(Boolean).join(' · ');
+const d = entry.data;
+const summary = writingSummary(d);
+const eyebrow = [d.kind, d.repository, time].filter(Boolean).join(' · ');
 
 const posts = await allPosts();
 const index = posts.findIndex((p) => p.slug === entry.slug);
@@ -147,12 +140,9 @@ const newer = index > 0 ? posts[index - 1] : null;
     </>
   )}
 
-  {paper && (
+  {d.substackUrl && (
     <p class="mt-10 text-sm" style="color: var(--muted);">
-      Source: <a href={paper.sourceUrl} target="_blank" rel="noopener" class="link-quiet">{paper.sourceUrl}</a>
-      {paper.discussUrl && <> · Discussion: <a href={paper.discussUrl} target="_blank" rel="noopener" class="link-quiet">{paper.discussUrl}</a></>}
-      <br />
-      Found via <a href={paper.via} target="_blank" rel="noopener" class="link-quiet">The Daily Diff</a>.
+      Originally published on <a href={d.substackUrl} target="_blank" rel="noopener" class="link-quiet">Substack</a>.
     </p>
   )}
 

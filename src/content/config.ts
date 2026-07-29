@@ -13,6 +13,8 @@ const writing = defineCollection({
     summary: z.string().optional(),
     tags: z.array(z.string()).default([]),
     draft: z.boolean().default(false),
+    // set by scripts/sync-substack.mjs on imported posts; links back to the original
+    substackUrl: z.string().url().optional(),
     // analysis-flavored extras
     repository: z.string().optional(),
     purpose: z.string().optional(),
@@ -59,18 +61,4 @@ const projects = defineCollection({
   }),
 });
 
-const papers = defineCollection({
-  type: 'content',
-  schema: z.object({
-    title: z.string(),
-    status: z.enum(['queue', 'published']).default('queue'),
-    date: z.coerce.date(),
-    sourceUrl: z.string().url(),
-    discussUrl: z.string().url().optional(),
-    via: z.string().url().default('https://tdd.cat/'),
-    description: z.string(),
-    tags: z.array(z.string()).default([]),
-  }),
-});
-
-export const collections = { writing, projects, papers };
+export const collections = { writing, projects };
