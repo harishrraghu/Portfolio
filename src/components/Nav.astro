@@ -27,7 +27,7 @@ const links = [
           rel={l.external ? 'noopener' : undefined}
           aria-current={l.active ? 'page' : undefined}
           class:list={['hidden hover:text-[var(--accent)] sm:inline transition-colors', l.active && 'nav-active']}
-        >{l.label}{l.external && <span class="ext-arrow" aria-hidden="true"> ↗</span>}</a>
+        >{l.label}</a>
       ))}
       <button id="theme-toggle" type="button" class="theme-toggle" aria-label="Toggle light and dark theme">
         <svg class="theme-icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
