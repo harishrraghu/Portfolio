@@ -6,17 +6,22 @@ import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import { SITE } from './src/lib/site';
 
+import cloudflare from "@astrojs/cloudflare";
+
 // Deliberately static output: no SSR/edge functionality is used anywhere on
 // this site. Deploy the `dist/` output to Cloudflare Pages as-is
 // (_redirects and _headers in public/ are picked up automatically).
 export default defineConfig({
   site: SITE.url,
-  output: 'static',
+  output: "hybrid",
+
   prefetch: {
     prefetchAll: true,
     defaultStrategy: 'hover',
   },
+
   integrations: [tailwind({ applyBaseStyles: false }), mdx(), sitemap()],
+
   markdown: {
     remarkPlugins: [remarkMath],
     rehypePlugins: [rehypeKatex],
@@ -28,4 +33,6 @@ export default defineConfig({
       wrap: true,
     },
   },
+
+  adapter: cloudflare()
 });
